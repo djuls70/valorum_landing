@@ -442,3 +442,111 @@ window.AppUI = { version: '1.0.0' };
         } catch (_e) {}
     }
 })();
+
+/* КОНТУР 3: Липкое оглавление статей ([data-toc]) и живые калькуляторы (a01, a08) */
+(function () {
+    try {
+        if (typeof window === 'undefined' || typeof document === 'undefined') return;
+
+        const fmtRub = (n) => Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ₽';
+        const setCalcMessage = (el, prefix, boldText, suffix) => {
+            if (typeof document.createElement === 'function' && typeof el.replaceChildren === 'function') {
+                const strong = document.createElement('strong');
+                strong.textContent = boldText;
+                el.replaceChildren(
+                    document.createTextNode(prefix),
+                    strong,
+                    document.createTextNode(suffix)
+                );
+            } else {
+                el.textContent = prefix + boldText + suffix;
+            }
+        };
+
+        /* 1. Подсветка активного раздела в липком оглавлении */
+        const tocLinks = Array.from(document.querySelectorAll('[data-toc] .toc-link') || []);
+        if (tocLinks.length && 'IntersectionObserver' in window && typeof window.IntersectionObserver === 'function') {
+            const sections = tocLinks
+                .map((a) => {
+                    const href = a.getAttribute('href');
+                    return href && href.charAt(0) === '#' ? document.querySelector(href) : null;
+                })
+                .filter(Boolean);
+            if (sections.length) {
+                const io = new window.IntersectionObserver((entries) => {
+                    entries.forEach((entry) => {
+                        if (entry.isIntersecting) {
+                            tocLinks.forEach((a) => {
+                                a.classList.toggle('is-active', a.getAttribute('href') === '#' + entry.target.id);
+                            });
+                        }
+                    });
+                }, { rootMargin: '-20% 0px -65% 0px' });
+                sections.forEach((s) => io.observe(s));
+            }
+        }
+
+        /* 2. Калькулятор a01 (osno_vat_vs_novat): без НДС против НДС 22% */
+        const inNoVat = document.getElementById('calc-novat');
+        const inVat = document.getElementById('calc-vat');
+        const inExtra = document.getElementById('calc-extra');
+        const outBox = document.getElementById('calc-out');
+        const outMsg = document.getElementById('calc-msg');
+        const outDelta = document.getElementById('calc-delta');
+        if (inNoVat && inVat && inExtra && outBox && outMsg && outDelta) {
+            const recalcVat = () => {
+                const noVat = Math.max(0, Number(inNoVat.value) || 0);
+                const vat = Math.max(0, Number(inVat.value) || 0);
+                const extra = Math.max(0, Number(inExtra.value) || 0);
+                const netNoVat = noVat + extra;
+                const netVat = vat - (vat * 22 / 122);
+                const diff = netNoVat - netVat;
+                if (diff >= 0) {
+                    outBox.classList.remove('is-loss');
+                    setCalcMessage(outMsg, 'Для компании на ОСНО выгоднее ', 'счёт с НДС 22%', ' (' + fmtRub(netVat) + ' против ' + fmtRub(netNoVat) + ')');
+                    outDelta.textContent = '+' + fmtRub(diff);
+                } else {
+                    outBox.classList.add('is-loss');
+                    setCalcMessage(outMsg, 'В этом расчёте выгоднее ', 'счёт без НДС', ' (' + fmtRub(netNoVat) + ' против ' + fmtRub(netVat) + ')');
+                    outDelta.textContent = '+' + fmtRub(-diff);
+                }
+            };
+            [inNoVat, inVat, inExtra].forEach((el) => el.addEventListener('input', recalcVat));
+            recalcVat();
+        }
+
+        /* 3. Калькулятор a08 (advance_cost_and_discount): цена заморозки денег в авансе */
+        const inAdvSum = document.getElementById('calc-adv-sum');
+        const inAdvDays = document.getElementById('calc-adv-days');
+        const inAdvRate = document.getElementById('calc-adv-rate');
+        const outAdvBox = document.getElementById('calc-adv-out');
+        const outAdvMsg = document.getElementById('calc-adv-msg');
+        const outAdvDelta = document.getElementById('calc-adv-delta');
+        if (inAdvSum && inAdvDays && inAdvRate && outAdvBox && outAdvMsg && outAdvDelta) {
+            const recalcAdvance = () => {
+                const sum = Math.max(0, Number(inAdvSum.value) || 0);
+                const days = Math.max(0, Number(inAdvDays.value) || 0);
+                const rate = Math.max(0, Number(inAdvRate.value) || 0);
+                const cost = sum * (rate / 100) * days / 365;
+                const minDiscountPct = rate * days / 365;
+                const pctText = minDiscountPct.toFixed(2).replace('.', ',') + '%';
+                const daysText = String(Math.round(days));
+                if (cost > 0) {
+                    outAdvBox.classList.add('is-loss');
+                    outAdvDelta.textContent = '-' + fmtRub(cost);
+                } else {
+                    outAdvBox.classList.remove('is-loss');
+                    outAdvDelta.textContent = '0 ₽';
+                }
+                setCalcMessage(
+                    outAdvMsg,
+                    'Цена заморозки в авансе за ' + daysText + ' дн. — ' + fmtRub(cost) + '; предоплата окупается со скидки от ',
+                    pctText,
+                    ''
+                );
+            };
+            [inAdvSum, inAdvDays, inAdvRate].forEach((el) => el.addEventListener('input', recalcAdvance));
+            recalcAdvance();
+        }
+    } catch (_err) {}
+})();

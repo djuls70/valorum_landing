@@ -376,6 +376,55 @@
   }
   .footer-link:hover { color: var(--dark-green); }
   @media (min-width: 640px) { .footer-link { padding: 0; } }
+  .footer-row-link, .footer-blog-link {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    line-height: 1.45;
+    color: var(--text-secondary);
+    text-decoration: none;
+  }
+  .footer-row-link {
+    padding: 0.15rem 0;
+    transition: color 0.16s ease;
+  }
+  .footer-blog-link {
+    position: relative;
+    padding: 0.2rem 0 0.3rem;
+    transition: color 0.18s var(--ease-crisp);
+  }
+  .footer-row-link .footer-lbl,
+  .footer-blog-link .footer-lbl {
+    color: var(--text-muted);
+    margin-right: 0.375rem;
+    transition: color 0.18s var(--ease-crisp);
+  }
+  .footer-row-link:hover,
+  .footer-row-link:focus-visible,
+  .footer-blog-link:hover,
+  .footer-blog-link:focus-visible { color: var(--dark-green-ink); }
+  .footer-row-link:hover .footer-lbl,
+  .footer-row-link:focus-visible .footer-lbl,
+  .footer-blog-link:hover .footer-lbl,
+  .footer-blog-link:focus-visible .footer-lbl { color: var(--dark-green); }
+  .footer-blog-link::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    border-radius: 1px;
+    background-color: var(--crimson);
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition: transform 0.2s var(--ease-crisp);
+  }
+  .footer-blog-link:hover::after,
+  .footer-blog-link:focus-visible::after,
+  .footer-blog-link--active::after { transform: scaleX(1); }
 
   /* Компактная плашка уведомления о технических cookie (#cookie-notice) */
   .cookie-notice {
