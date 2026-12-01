@@ -1,13 +1,12 @@
-# 1. Классические поисковики
+# 1. Классические поисковики и поисковые индексы
 User-agent: Yandex
 Allow: /
-Disallow: /*?utm_
-Disallow: /*?etext=
 Clean-param: utm_source&utm_medium&utm_campaign&utm_content&utm_term&etext&yclid&gclid /
 
 User-agent: Googlebot
 User-agent: bingbot
 User-agent: Applebot
+User-agent: Bravebot
 Allow: /
 
 # 2. Яндекс Нейро / Алиса AI (игнорируют User-agent: *, обязательна явная секция!)
@@ -27,17 +26,17 @@ User-agent: Meta-WebIndexer
 Allow: /blog/
 Allow: /
 
-# 4. Обучающие ИИ-боты (закрепление бренда «Валорум» в базовых знаниях)
+# 4. Обучающие ИИ-боты (закрепление бренда «Валорум» в базовых знаниях, вкл. open-weights через CCBot)
 User-agent: GPTBot
 User-agent: ClaudeBot
 User-agent: Google-Extended
 User-agent: Applebot-Extended
 User-agent: meta-externalagent
+User-agent: CCBot
 Allow: /blog/
 Allow: /
 
-# 5. Блокировка массовых сторонних скрейперов
-User-agent: CCBot
+# 5. Блокировка мусорного скрейпера
 User-agent: Bytespider
 Disallow: /
 

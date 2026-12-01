@@ -142,11 +142,29 @@ window.AppUI = { version: '1.0.0' };
     const ATTR_STORAGE_KEY = 'valorum_attr_v1';
     const ORG_CAMP_SESSION_KEY = 'valorum_org_camp_v1';
     const LAST_BLOG_CAMP_KEY = 'valorum_last_blog_camp';
+    const AI_SESSION_KEY = 'valorum_ai_s_v1';
+    const AI_FIRST_KEY = 'valorum_ai_f_v1';
     const ATTR_TTL_MS = 21 * 86400 * 1000;
     const BOT_BASE_URL = 'https://t.me/valorum_official_bot?start=';
     const DEFAULT_START = 'landing_cta';
     const METRIKA_SRC = 'https://mc.yandex.ru/metrika/tag.js';
     const BASE36_MOD_6 = 2176782336; // 36^6
+    const NON_SEARCH_HOSTS = ['vc.ru', 'dzen.ru', 't.me', 'telegram.me', 'vk.com', 'mail.ru', 'klerk.ru', 'habr.com'];
+    const AI_RULES = [
+        { code: 'ai-cgp', utm: /^chatgpt(\.com)?$/i, hosts: ['chatgpt.com'], exact: ['chat.openai.com'], app: ['com.openai.chatgpt'] },
+        { code: 'ai-ppl', utm: /^perplexity(\.ai)?$/i, hosts: ['perplexity.ai'], app: ['ai.perplexity.app.android'] },
+        { code: 'ai-cld', utm: /^claude(\.ai)?$/i, hosts: ['claude.ai'], app: ['com.anthropic.claude'] },
+        { code: 'ai-gem', utm: /^gemini(\.google\.com)?$/i, hosts: ['gemini.google.com', 'notebooklm.google.com'] },
+        { code: 'ai-dsk', utm: /^deepseek(\.com)?$/i, exact: ['deepseek.com', 'chat.deepseek.com'], app: ['com.deepseek.chat'] },
+        { code: 'ai-qwn', utm: /^(qwen(\.ai)?|qianwen(\.com)?)$/i, hosts: ['qwen.ai', 'qwenlm.ai', 'qianwen.com'], path: /^tongyi\.aliyun\.com\/qianwen(?:\/|$)/i, app: ['ai.qwenlm.chat.android'] },
+        { code: 'ai-gig', utm: /^(gigachat|giga\.chat)$/i, hosts: ['giga.chat', 'gigachat.com'], exact: ['gigachat.devices.sberbank.ru'], path: /^(?:www\.)?developers\.sber\.ru\/portal\/products\/gigachat(?:\/|$)/i },
+        { code: 'ai-cop', utm: /^copilot(\.com)?$/i, hosts: ['copilot.microsoft.com', 'copilot.com', 'edgeservices.bing.com'], path: /^(?:www\.)?bing\.com\/chat(?:\/|$)/i, app: ['com.microsoft.copilot'] },
+        { code: 'ai-grk', utm: /^grok(\.com)?$/i, hosts: ['grok.com'], path: /^(?:www\.)?(?:x|twitter)\.com\/i\/grok(?:\/|$)/i },
+        { code: 'ai-kim', utm: /^kimi(\.ai|\.com)?$/i, hosts: ['kimi.ai', 'kimi.com'], exact: ['kimi.moonshot.cn'], app: ['com.moonshot.kimichat'] },
+        { code: 'ai-mst', utm: /^(mistral(\.ai)?|lechat)$/i, exact: ['chat.mistral.ai'] },
+        { code: 'ai-ali', utm: /^alice(\.yandex\.ru)?$/i, hosts: ['alice.yandex.ru'], path: /^(?:www\.)?ya\.ru\/ai(?:\/|$)/i },
+        { code: 'ai-oth', utm: /^(you(\.com)?|genspark(\.ai)?|felo(\.ai)?|duck\.ai|poe(\.com)?)$/i, hosts: ['you.com', 'genspark.ai', 'felo.ai', 'duck.ai', 'poe.com'], exact: ['chat.z.ai'] }
+    ];
 
     const makeSafeStorage = (areaName) => {
         const memoryStore = Object.create(null);
@@ -166,18 +184,14 @@ window.AppUI = { version: '1.0.0' };
                 memoryStore[key] = val;
                 try {
                     const area = window[areaName];
-                    if (area) {
-                        area.setItem(key, val);
-                    }
+                    if (area) area.setItem(key, val);
                 } catch (_e) {}
             },
             removeItem(key) {
                 delete memoryStore[key];
                 try {
                     const area = window[areaName];
-                    if (area) {
-                        area.removeItem(key);
-                    }
+                    if (area) area.removeItem(key);
                 } catch (_e) {}
             }
         };
@@ -220,12 +234,7 @@ window.AppUI = { version: '1.0.0' };
             } else if (code >= 0xd800 && code <= 0xdbff && i + 1 < str.length) {
                 const next = str.charCodeAt(++i);
                 code = 0x10000 + (((code & 0x3ff) << 10) | (next & 0x3ff));
-                bytes.push(
-                    0xf0 | (code >> 18),
-                    0x80 | ((code >> 12) & 0x3f),
-                    0x80 | ((code >> 6) & 0x3f),
-                    0x80 | (code & 0x3f)
-                );
+                bytes.push(0xf0 | (code >> 18), 0x80 | ((code >> 12) & 0x3f), 0x80 | ((code >> 6) & 0x3f), 0x80 | (code & 0x3f));
             } else {
                 bytes.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 0x3f), 0x80 | (code & 0x3f));
             }
@@ -269,65 +278,125 @@ window.AppUI = { version: '1.0.0' };
         }
     };
 
-    const readStoredAttribution = (nowMs) => {
-        const raw = safeStorage.getItem(ATTR_STORAGE_KEY);
+    const BTN_CAMP_RE = /^[a-z0-9-]{1,6}$/;
+    const readJsonWithTtl = (area, key, nowMs) => {
+        const raw = area.getItem(key);
         if (!raw) return null;
         try {
-            const parsed = JSON.parse(raw);
-            if (!parsed || typeof parsed !== 'object') return null;
-            const ts = Number(parsed.ts || 0);
-            if (!Number.isFinite(ts) || ts <= 0 || nowMs - ts > ATTR_TTL_MS || nowMs < ts - 60000) {
-                safeStorage.removeItem(ATTR_STORAGE_KEY);
-                return null;
-            }
-            const yclid = /^\d{1,38}$/.test(String(parsed.yclid || '')) ? String(parsed.yclid) : '';
-            const camp = typeof parsed.camp === 'string' ? parsed.camp : '';
-            return { yclid, camp, ts };
-        } catch (_e) {
-            safeStorage.removeItem(ATTR_STORAGE_KEY);
-            return null;
-        }
+            const p = JSON.parse(raw);
+            const ts = Number((p && p.ts) || 0);
+            if (p && typeof p === 'object' && Number.isFinite(ts) && ts > 0 && nowMs - ts <= ATTR_TTL_MS && nowMs >= ts - 60000) return p;
+        } catch (_e) {}
+        area.removeItem(key);
+        return null;
+    };
+
+    const readStoredAttribution = (nowMs) => {
+        const p = readJsonWithTtl(safeStorage, ATTR_STORAGE_KEY, nowMs);
+        if (!p) return null;
+        const yclid = /^\d{1,38}$/.test(String(p.yclid || '')) ? String(p.yclid) : '';
+        return { yclid, camp: typeof p.camp === 'string' ? p.camp : '', ts: Number(p.ts) };
     };
 
     let ymClientIdCache = '';
     let currentUrlCamp = '';
-    const BTN_CAMP_RE = /^[a-z0-9-]{1,6}$/;
+    let freshAiHit = null;
+    const hasDomain = (h, d) => h === d || (h.length > d.length && h.slice(-(d.length + 1)) === '.' + d);
+    const matchDomainList = (h, list) => Array.isArray(list) && list.some((d) => hasDomain(h, d));
+
+    const readAiRecord = (area, key, nowMs) => {
+        const p = readJsonWithTtl(area, key, nowMs);
+        if (p && typeof p.code === 'string' && BTN_CAMP_RE.test(p.code)) return p;
+        if (p) area.removeItem(key);
+        return null;
+    };
+
+    const detectAiHit = (params) => {
+        const utmSrc = String((params && params.utm_source) || '').trim();
+        if (utmSrc) {
+            const hit = AI_RULES.find((r) => r.utm.test(utmSrc));
+            if (hit) return { code: hit.code, sig: 'u', snippet: '' };
+        }
+        const ref = typeof document.referrer === 'string' ? document.referrer.trim() : '';
+        if (ref.indexOf('android-app://') === 0) {
+            const am = ref.match(/^android-app:\/\/([^/?#]+)(?:[/?#]|$)/i);
+            const appId = am ? am[1].toLowerCase() : '';
+            const hit = appId ? AI_RULES.find((r) => r.app && r.app.indexOf(appId) >= 0) : null;
+            return hit ? { code: hit.code, sig: 'a', snippet: '' } : null;
+        }
+        const hm = ref.match(/^https?:\/\/(?:[^/?#@]*@)?([^/?#:]+)(?::\d+)?(\/[^?#]*)?(?:[?#]|$)/i);
+        const refHost = hm ? hm[1].toLowerCase().replace(/\.$/, '') : '';
+        const loc = typeof window.location === 'object' && window.location ? window.location : {};
+        const curHost = typeof loc.hostname === 'string' ? loc.hostname.toLowerCase().replace(/\.$/, '') : '';
+        const isInternal = Boolean(refHost && (hasDomain(refHost, 'valorum.ru') || (curHost && hasDomain(refHost, curHost))));
+        if (refHost && !isInternal) {
+            const hostPath = refHost + (hm[2] || '');
+            const hit = AI_RULES.find((r) => matchDomainList(refHost, r.hosts) || (r.exact && r.exact.indexOf(refHost) >= 0) || (r.path && r.path.test(hostPath)));
+            if (hit) return { code: hit.code, sig: 'r', snippet: '' };
+        }
+        if (!isInternal && !(refHost && matchDomainList(refHost, NON_SEARCH_HOSTS))) {
+            const nav = typeof performance !== 'undefined' && typeof performance.getEntriesByType === 'function' ? performance.getEntriesByType('navigation') : null;
+            const navUrl = nav && nav[0] && typeof nav[0].name === 'string' ? nav[0].name : '';
+            const locHref = typeof loc.href === 'string' ? loc.href : '';
+            const locHash = typeof loc.hash === 'string' ? loc.hash : '';
+            const fragSrc = navUrl.indexOf(':~:text=') >= 0 ? navUrl : (locHref.indexOf(':~:text=') >= 0 ? locHref : locHash);
+            const tm = fragSrc ? fragSrc.match(/:~:text=([^&#]+)/i) : null;
+            if (tm && refHost) {
+                let snippet = tm[1];
+                try {
+                    snippet = decodeURIComponent(tm[1]);
+                } catch (_e) {}
+                snippet = snippet.trim().slice(0, 100);
+                if (/^(?:[a-z0-9-]+\.)?google\.(?:com|[a-z]{2}|co\.[a-z]{2}|com\.[a-z]{2})$/i.test(refHost)) return { code: 'ai-gao', sig: 'f', snippet };
+                if (/^(?:(?:[a-z0-9-]+\.)?ya\.ru|(?:[a-z0-9-]+\.)?yandex\.[a-z]{2,6})$/i.test(refHost)) return { code: 'ai-yao', sig: 'f', snippet };
+            }
+            const ua = typeof navigator !== 'undefined' && typeof navigator.userAgent === 'string' ? navigator.userAgent : '';
+            if (/GeminiiOS/i.test(ua)) return { code: 'ai-gem', sig: 'w', snippet: '' };
+        }
+        return null;
+    };
 
     const syncAttributionState = () => {
-        const nowMs = Date.now();
-        const stored = readStoredAttribution(nowMs);
-        const searchStr = (window.location && window.location.search) || '';
-        const params = parseQuery(searchStr);
-
-        const qYclidRaw = String(params.yclid || '').trim();
-        const qYclid = /^\d{1,38}$/.test(qYclidRaw) ? qYclidRaw : '';
-        const qCamp = String(params.utm_campaign || params.camp || '').trim();
-
-        let state = stored || { yclid: '', camp: '', ts: 0 };
-        if (qYclid) {
-            state = { yclid: qYclid, camp: qCamp, ts: nowMs };
-            safeStorage.setItem(ATTR_STORAGE_KEY, JSON.stringify(state));
-        } else if (qCamp) {
-            currentUrlCamp = qCamp;
-            if (!stored || !stored.yclid) {
-                safeSessionStorage.setItem(ORG_CAMP_SESSION_KEY, qCamp);
+        try {
+            const nowMs = Date.now();
+            const stored = readStoredAttribution(nowMs);
+            const searchStr = (window.location && window.location.search) || '';
+            const params = parseQuery(searchStr);
+            const qYclidRaw = String(params.yclid || '').trim();
+            const qYclid = /^\d{1,38}$/.test(qYclidRaw) ? qYclidRaw : '';
+            const qCamp = String(params.utm_campaign || params.camp || '').trim();
+            let state = stored || { yclid: '', camp: '', ts: 0 };
+            if (qYclid) {
+                state = { yclid: qYclid, camp: qCamp, ts: nowMs };
+                safeStorage.setItem(ATTR_STORAGE_KEY, JSON.stringify(state));
+            } else if (qCamp) {
+                currentUrlCamp = qCamp;
+                if (!stored || !stored.yclid) safeSessionStorage.setItem(ORG_CAMP_SESSION_KEY, qCamp);
             }
-        }
-
-        const pathStr = String((window.location && window.location.pathname) || '');
-        const isArticlePath = /^\/blog\/[a-z0-9-]+\/?$/i.test(pathStr);
-        if (isArticlePath) {
-            const ctas = document.querySelectorAll('[data-bot-cta]');
-            for (let i = 0; i < ctas.length; i++) {
-                const rawBtnCamp = typeof ctas[i].getAttribute === 'function' ? ctas[i].getAttribute('data-bot-camp') : '';
-                const cleanBtnCamp = typeof rawBtnCamp === 'string' && BTN_CAMP_RE.test(rawBtnCamp.trim()) ? rawBtnCamp.trim() : '';
-                if (cleanBtnCamp && /^bg-a\d{2}$/.test(cleanBtnCamp)) {
-                    safeSessionStorage.setItem(LAST_BLOG_CAMP_KEY, cleanBtnCamp);
-                    break;
+            const pathStr = String((window.location && window.location.pathname) || '');
+            if (/^\/blog\/[a-z0-9-]+\/?$/i.test(pathStr)) {
+                const ctas = document.querySelectorAll('[data-bot-cta]');
+                for (let i = 0; i < ctas.length; i++) {
+                    const rawBtnCamp = typeof ctas[i].getAttribute === 'function' ? ctas[i].getAttribute('data-bot-camp') : '';
+                    const cleanBtnCamp = typeof rawBtnCamp === 'string' && BTN_CAMP_RE.test(rawBtnCamp.trim()) ? rawBtnCamp.trim() : '';
+                    if (cleanBtnCamp && /^bg-a\d{2}$/.test(cleanBtnCamp)) {
+                        safeSessionStorage.setItem(LAST_BLOG_CAMP_KEY, cleanBtnCamp);
+                        break;
+                    }
                 }
             }
+            const aiHit = detectAiHit(params);
+            if (aiHit) {
+                const entrySlug = pathStr.replace(/^\/+|\/+$/g, '') || 'index';
+                const aiRec = { code: aiHit.code, sig: aiHit.sig, slug: entrySlug, ts: nowMs };
+                freshAiHit = { code: aiHit.code, sig: aiHit.sig, slug: entrySlug, snippet: aiHit.snippet };
+                safeSessionStorage.setItem(AI_SESSION_KEY, JSON.stringify(aiRec));
+                if (!readAiRecord(safeStorage, AI_FIRST_KEY, nowMs)) safeStorage.setItem(AI_FIRST_KEY, JSON.stringify(aiRec));
+            }
+            return state;
+        } catch (_e) {
+            return { yclid: '', camp: '', ts: 0 };
         }
-        return state;
     };
 
     const buildStartParam = (campRaw, yclidRaw, ymuidRaw) => {
@@ -345,9 +414,12 @@ window.AppUI = { version: '1.0.0' };
         try {
             const ctas = document.querySelectorAll('[data-bot-cta]');
             if (!ctas || !ctas.length) return;
-            const state = readStoredAttribution(Date.now()) || { yclid: '', camp: '', ts: 0 };
+            const nowMs = Date.now();
+            const state = readStoredAttribution(nowMs) || { yclid: '', camp: '', ts: 0 };
             const ymuid = ymClientIdCache || readYmUidFromCookie();
             const orgCamp = safeSessionStorage.getItem(ORG_CAMP_SESSION_KEY) || '';
+            const aiRec = readAiRecord(safeSessionStorage, AI_SESSION_KEY, nowMs) || readAiRecord(safeStorage, AI_FIRST_KEY, nowMs);
+            const activeAiCode = orgCamp ? '' : ((freshAiHit && freshAiHit.code) || (aiRec && aiRec.code) || '');
             const lastBlogCamp = safeSessionStorage.getItem(LAST_BLOG_CAMP_KEY) || '';
             ctas.forEach((el) => {
                 const rawBtnCamp = typeof el.getAttribute === 'function' ? el.getAttribute('data-bot-camp') : '';
@@ -357,6 +429,8 @@ window.AppUI = { version: '1.0.0' };
                     startParam = buildStartParam(state.camp, state.yclid, ymuid);
                 } else if (currentUrlCamp) {
                     startParam = buildStartParam(currentUrlCamp, '', ymuid);
+                } else if (activeAiCode) {
+                    startParam = buildStartParam(activeAiCode, '', ymuid);
                 } else if (cleanBtnCamp) {
                     startParam = 'v1_' + cleanBtnCamp + '_0_' + encodeNumericB36(ymuid);
                 } else if (orgCamp || lastBlogCamp) {
@@ -370,16 +444,16 @@ window.AppUI = { version: '1.0.0' };
     };
 
     /* 1. Первичная синхронизация атрибуции и пересборка CTA */
-    syncAttributionState();
-    updateBotCtaLinks();
-
-    /* 2. Синхронная пересборка CTA перед переходом (без preventDefault и fetch) */
-    const ctaElements = document.querySelectorAll('[data-bot-cta]');
-    ctaElements.forEach((el) => {
-        ['pointerdown', 'focus', 'click'].forEach((evtName) => {
-            el.addEventListener(evtName, updateBotCtaLinks);
+    try {
+        syncAttributionState();
+        updateBotCtaLinks();
+        const ctaElements = document.querySelectorAll('[data-bot-cta]');
+        ctaElements.forEach((el) => {
+            ['pointerdown', 'focus', 'click'].forEach((evtName) => {
+                el.addEventListener(evtName, updateBotCtaLinks);
+            });
         });
-    });
+    } catch (_e) {}
 
     /* 3. Плашка технических cookie */
     const noticeEl = document.getElementById('cookie-notice');
@@ -432,6 +506,11 @@ window.AppUI = { version: '1.0.0' };
                 accurateTrackBounce: true,
                 webvisor: true
             });
+            if (freshAiHit) {
+                const ymParams = { ai_source: freshAiHit.code + '_' + freshAiHit.sig, ai_entry_slug: freshAiHit.slug };
+                if (freshAiHit.snippet) ymParams.ai_cited_fragment = freshAiHit.snippet;
+                window.ym(counterId, 'params', ymParams);
+            }
             window.ym(counterId, 'getClientID', (cid) => {
                 const cleanCid = String(cid == null ? '' : cid).trim();
                 if (/^\d{1,38}$/.test(cleanCid)) {
