@@ -13,9 +13,7 @@ window.AppUI = { version: '1.0.0' };
 (function () {
     try {
         if (typeof window === 'undefined' || typeof document === 'undefined') return;
-        const prefersReduced =
-            typeof window.matchMedia === 'function' &&
-            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const prefersReduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
         /* 1. Линия телеметрии чтения в нижней грани шапки */
         const progressEl = document.getElementById('scroll-telemetry');
@@ -45,9 +43,7 @@ window.AppUI = { version: '1.0.0' };
         if (!prefersReduced && typeof window.IntersectionObserver === 'function') {
             revealItems.forEach((el) => {
                 el.addEventListener('transitionend', (e) => {
-                    if (e.target === el && e.propertyName === 'transform') {
-                        el.classList.add('is-settled');
-                    }
+                    if (e.target === el && e.propertyName === 'transform') el.classList.add('is-settled');
                 });
             });
 
@@ -64,9 +60,7 @@ window.AppUI = { version: '1.0.0' };
             );
             revealItems.forEach((el) => observer.observe(el));
         } else {
-            revealItems.forEach((el) => {
-                el.classList.add('is-visible', 'is-settled');
-            });
+            revealItems.forEach((el) => el.classList.add('is-visible', 'is-settled'));
         }
 
         /* 3. Однократный точный пересчет цифр в финансовой таблице при доскролле */
@@ -144,6 +138,7 @@ window.AppUI = { version: '1.0.0' };
     const LAST_BLOG_CAMP_KEY = 'valorum_last_blog_camp';
     const AI_SESSION_KEY = 'valorum_ai_s_v1';
     const AI_FIRST_KEY = 'valorum_ai_f_v1';
+    const ENGAGED_SESSION_KEY = 'valorum_engaged_b2b_v1';
     const ATTR_TTL_MS = 21 * 86400 * 1000;
     const BOT_BASE_URL = 'https://t.me/valorum_official_bot?start=';
     const DEFAULT_START = 'landing_cta';
@@ -221,9 +216,7 @@ window.AppUI = { version: '1.0.0' };
     };
 
     const utf8Bytes = (str) => {
-        if (typeof TextEncoder === 'function') {
-            return new TextEncoder().encode(str);
-        }
+        if (typeof TextEncoder === 'function') return new TextEncoder().encode(str);
         const bytes = [];
         for (let i = 0; i < str.length; i++) {
             let code = str.charCodeAt(i);
@@ -246,9 +239,7 @@ window.AppUI = { version: '1.0.0' };
         const trimmed = typeof rawCamp === 'string' ? rawCamp.trim() : '';
         if (!trimmed) return '0';
         const dashed = trimmed.replace(/_/g, '-');
-        if (/^[A-Za-z0-9-]{1,6}$/.test(dashed)) {
-            return dashed.toLowerCase();
-        }
+        if (/^[A-Za-z0-9-]{1,6}$/.test(dashed)) return dashed.toLowerCase();
         const bytes = utf8Bytes(trimmed);
         let hash = 0x811c9dc5;
         for (let i = 0; i < bytes.length; i++) {
@@ -403,9 +394,7 @@ window.AppUI = { version: '1.0.0' };
         const camp6 = encodeCamp6(campRaw);
         const yclidB36 = encodeNumericB36(yclidRaw);
         const ymuidB36 = encodeNumericB36(ymuidRaw);
-        if (camp6 === '0' && yclidB36 === '0' && ymuidB36 === '0') {
-            return DEFAULT_START;
-        }
+        if (camp6 === '0' && yclidB36 === '0' && ymuidB36 === '0') return DEFAULT_START;
         const token = 'v1_' + camp6 + '_' + yclidB36 + '_' + ymuidB36;
         return /^[A-Za-z0-9_-]{1,64}$/.test(token) ? token : DEFAULT_START;
     };
@@ -447,11 +436,8 @@ window.AppUI = { version: '1.0.0' };
     try {
         syncAttributionState();
         updateBotCtaLinks();
-        const ctaElements = document.querySelectorAll('[data-bot-cta]');
-        ctaElements.forEach((el) => {
-            ['pointerdown', 'focus', 'click'].forEach((evtName) => {
-                el.addEventListener(evtName, updateBotCtaLinks);
-            });
+        document.querySelectorAll('[data-bot-cta]').forEach((el) => {
+            ['pointerdown', 'focus', 'click'].forEach((evtName) => el.addEventListener(evtName, updateBotCtaLinks));
         });
     } catch (_e) {}
 
@@ -486,9 +472,7 @@ window.AppUI = { version: '1.0.0' };
             const existingScripts = document.querySelectorAll('script[src]');
             let hasTagScript = false;
             existingScripts.forEach((s) => {
-                if ((s.getAttribute('src') || '').indexOf(METRIKA_SRC) === 0) {
-                    hasTagScript = true;
-                }
+                if ((s.getAttribute('src') || '').indexOf(METRIKA_SRC) === 0) hasTagScript = true;
             });
             if (!hasTagScript && typeof document.createElement === 'function') {
                 const tag = document.createElement('script');
@@ -500,12 +484,7 @@ window.AppUI = { version: '1.0.0' };
         } catch (_e) {}
 
         try {
-            window.ym(counterId, 'init', {
-                clickmap: true,
-                trackLinks: true,
-                accurateTrackBounce: true,
-                webvisor: true
-            });
+            window.ym(counterId, 'init', { clickmap: true, trackLinks: true, accurateTrackBounce: true, webvisor: true });
             if (freshAiHit) {
                 const ymParams = { ai_source: freshAiHit.code + '_' + freshAiHit.sig, ai_entry_slug: freshAiHit.slug };
                 if (freshAiHit.snippet) ymParams.ai_cited_fragment = freshAiHit.snippet;
@@ -513,11 +492,82 @@ window.AppUI = { version: '1.0.0' };
             }
             window.ym(counterId, 'getClientID', (cid) => {
                 const cleanCid = String(cid == null ? '' : cid).trim();
-                if (/^\d{1,38}$/.test(cleanCid)) {
-                    ymClientIdCache = cleanCid;
-                }
+                if (/^\d{1,38}$/.test(cleanCid)) ymClientIdCache = cleanCid;
                 updateBotCtaLinks();
             });
+
+            /* 5. Промежуточная антибот-цель engaged_b2b_visit (1 раз за сессию) */
+            const isBot = typeof navigator !== 'undefined' && navigator && navigator.webdriver === true;
+            if (!isBot && safeSessionStorage.getItem(ENGAGED_SESSION_KEY) !== '1') {
+                let visMs = 0;
+                let visStart = document.visibilityState === 'visible' ? Date.now() : 0;
+                let flags = 0;
+                let ebvTimer = 0;
+                const checkEngaged = () => {
+                    if (safeSessionStorage.getItem(ENGAGED_SESSION_KEY) === '1') return;
+                    const now = Date.now();
+                    if (visStart && document.visibilityState === 'visible') {
+                        visMs += Math.max(0, now - visStart);
+                        visStart = now;
+                    }
+                    if (visMs >= 30000 && flags === 3) {
+                        safeSessionStorage.setItem(ENGAGED_SESSION_KEY, '1');
+                        window.ym(counterId, 'reachGoal', 'engaged_b2b_visit');
+                    }
+                };
+                const armTimer = () => {
+                    if (ebvTimer && typeof clearTimeout === 'function') clearTimeout(ebvTimer);
+                    ebvTimer = 0;
+                    if (visMs < 30000 && document.visibilityState === 'visible' && typeof setTimeout === 'function') {
+                        ebvTimer = setTimeout(checkEngaged, 30050 - visMs);
+                    }
+                };
+                const mark = (bit) => {
+                    if ((flags & bit) === bit) return;
+                    flags |= bit;
+                    checkEngaged();
+                };
+                if (typeof document.addEventListener === 'function') {
+                    document.addEventListener('visibilitychange', () => {
+                        if (document.visibilityState === 'visible') {
+                            if (!visStart) visStart = Date.now();
+                            armTimer();
+                            checkEngaged();
+                        } else if (visStart) {
+                            visMs += Math.max(0, Date.now() - visStart);
+                            visStart = 0;
+                            if (ebvTimer && typeof clearTimeout === 'function') clearTimeout(ebvTimer);
+                            ebvTimer = 0;
+                        }
+                    });
+                    ['pointermove', 'wheel', 'keydown'].forEach((ev) => document.addEventListener(ev, () => mark(1), { passive: true }));
+                }
+                const pathNow = String((window.location && window.location.pathname) || '');
+                const nodes = ['#financial-ledger', '#screen-4', '#screen-5'].map((s) => document.querySelector(s)).filter(Boolean);
+                if (nodes.length && typeof window.IntersectionObserver === 'function') {
+                    const nodeIo = new window.IntersectionObserver((entries) => {
+                        if (entries.some((e) => e.isIntersecting)) {
+                            nodeIo.disconnect();
+                            mark(2);
+                        }
+                    }, { threshold: 0.1 });
+                    nodes.forEach((n) => nodeIo.observe(n));
+                } else if (/^\/blog(?:\/|$)/i.test(pathNow)) {
+                    const checkBlogScroll = () => {
+                        const maxS = Math.max(((document.documentElement && document.documentElement.scrollHeight) || 0) - (window.innerHeight || 0), 1);
+                        if ((window.scrollY || 0) / maxS >= 0.5) mark(2);
+                    };
+                    if (typeof window.addEventListener === 'function') window.addEventListener('scroll', checkBlogScroll, { passive: true });
+                    if (typeof document.addEventListener === 'function') {
+                        document.addEventListener('input', (e) => {
+                            const t = e && e.target;
+                            if (t && (typeof t.closest === 'function' ? t.closest('.art-calc') : /^calc-/.test(t.id || ''))) mark(2);
+                        });
+                    }
+                    checkBlogScroll();
+                }
+                armTimer();
+            }
         } catch (_e) {}
     }
 })();
@@ -532,11 +582,7 @@ window.AppUI = { version: '1.0.0' };
             if (typeof document.createElement === 'function' && typeof el.replaceChildren === 'function') {
                 const strong = document.createElement('strong');
                 strong.textContent = boldText;
-                el.replaceChildren(
-                    document.createTextNode(prefix),
-                    strong,
-                    document.createTextNode(suffix)
-                );
+                el.replaceChildren(document.createTextNode(prefix), strong, document.createTextNode(suffix));
             } else {
                 el.textContent = prefix + boldText + suffix;
             }
@@ -545,20 +591,11 @@ window.AppUI = { version: '1.0.0' };
         /* 1. Подсветка активного раздела в липком оглавлении */
         const tocLinks = Array.from(document.querySelectorAll('[data-toc] .toc-link') || []);
         if (tocLinks.length && 'IntersectionObserver' in window && typeof window.IntersectionObserver === 'function') {
-            const sections = tocLinks
-                .map((a) => {
-                    const href = a.getAttribute('href');
-                    return href && href.charAt(0) === '#' ? document.querySelector(href) : null;
-                })
-                .filter(Boolean);
+            const sections = tocLinks.map((a) => (a.getAttribute('href') || '').charAt(0) === '#' ? document.querySelector(a.getAttribute('href')) : null).filter(Boolean);
             if (sections.length) {
                 const io = new window.IntersectionObserver((entries) => {
                     entries.forEach((entry) => {
-                        if (entry.isIntersecting) {
-                            tocLinks.forEach((a) => {
-                                a.classList.toggle('is-active', a.getAttribute('href') === '#' + entry.target.id);
-                            });
-                        }
+                        if (entry.isIntersecting) tocLinks.forEach((a) => a.classList.toggle('is-active', a.getAttribute('href') === '#' + entry.target.id));
                     });
                 }, { rootMargin: '-20% 0px -65% 0px' });
                 sections.forEach((s) => io.observe(s));
@@ -566,12 +603,7 @@ window.AppUI = { version: '1.0.0' };
         }
 
         /* 2. Калькулятор a01 (osno_vat_vs_novat): без НДС против НДС 22% */
-        const inNoVat = document.getElementById('calc-novat');
-        const inVat = document.getElementById('calc-vat');
-        const inExtra = document.getElementById('calc-extra');
-        const outBox = document.getElementById('calc-out');
-        const outMsg = document.getElementById('calc-msg');
-        const outDelta = document.getElementById('calc-delta');
+        const [inNoVat, inVat, inExtra, outBox, outMsg, outDelta] = ['calc-novat', 'calc-vat', 'calc-extra', 'calc-out', 'calc-msg', 'calc-delta'].map((id) => document.getElementById(id));
         if (inNoVat && inVat && inExtra && outBox && outMsg && outDelta) {
             const recalcVat = () => {
                 const noVat = Math.max(0, Number(inNoVat.value) || 0);
@@ -580,14 +612,12 @@ window.AppUI = { version: '1.0.0' };
                 const netNoVat = noVat + extra;
                 const netVat = vat - (vat * 22 / 122);
                 const diff = netNoVat - netVat;
+                outBox.classList.toggle('is-loss', diff < 0);
+                outDelta.textContent = '+' + fmtRub(Math.abs(diff));
                 if (diff >= 0) {
-                    outBox.classList.remove('is-loss');
                     setCalcMessage(outMsg, 'Для компании на ОСНО выгоднее ', 'счёт с НДС 22%', ' (' + fmtRub(netVat) + ' против ' + fmtRub(netNoVat) + ')');
-                    outDelta.textContent = '+' + fmtRub(diff);
                 } else {
-                    outBox.classList.add('is-loss');
                     setCalcMessage(outMsg, 'В этом расчёте выгоднее ', 'счёт без НДС', ' (' + fmtRub(netNoVat) + ' против ' + fmtRub(netVat) + ')');
-                    outDelta.textContent = '+' + fmtRub(-diff);
                 }
             };
             [inNoVat, inVat, inExtra].forEach((el) => el.addEventListener('input', recalcVat));
@@ -595,12 +625,7 @@ window.AppUI = { version: '1.0.0' };
         }
 
         /* 3. Калькулятор a08 (advance_cost_and_discount): цена заморозки денег в авансе */
-        const inAdvSum = document.getElementById('calc-adv-sum');
-        const inAdvDays = document.getElementById('calc-adv-days');
-        const inAdvRate = document.getElementById('calc-adv-rate');
-        const outAdvBox = document.getElementById('calc-adv-out');
-        const outAdvMsg = document.getElementById('calc-adv-msg');
-        const outAdvDelta = document.getElementById('calc-adv-delta');
+        const [inAdvSum, inAdvDays, inAdvRate, outAdvBox, outAdvMsg, outAdvDelta] = ['calc-adv-sum', 'calc-adv-days', 'calc-adv-rate', 'calc-adv-out', 'calc-adv-msg', 'calc-adv-delta'].map((id) => document.getElementById(id));
         if (inAdvSum && inAdvDays && inAdvRate && outAdvBox && outAdvMsg && outAdvDelta) {
             const recalcAdvance = () => {
                 const sum = Math.max(0, Number(inAdvSum.value) || 0);
@@ -610,19 +635,9 @@ window.AppUI = { version: '1.0.0' };
                 const minDiscountPct = rate * days / 365;
                 const pctText = minDiscountPct.toFixed(2).replace('.', ',') + '%';
                 const daysText = String(Math.round(days));
-                if (cost > 0) {
-                    outAdvBox.classList.add('is-loss');
-                    outAdvDelta.textContent = '-' + fmtRub(cost);
-                } else {
-                    outAdvBox.classList.remove('is-loss');
-                    outAdvDelta.textContent = '0 ₽';
-                }
-                setCalcMessage(
-                    outAdvMsg,
-                    'Цена заморозки в авансе за ' + daysText + ' дн. — ' + fmtRub(cost) + '; предоплата окупается со скидки от ',
-                    pctText,
-                    ''
-                );
+                outAdvBox.classList.toggle('is-loss', cost > 0);
+                outAdvDelta.textContent = cost > 0 ? '-' + fmtRub(cost) : '0 ₽';
+                setCalcMessage(outAdvMsg, 'Цена заморозки в авансе за ' + daysText + ' дн. — ' + fmtRub(cost) + '; предоплата окупается со скидки от ', pctText, '');
             };
             [inAdvSum, inAdvDays, inAdvRate].forEach((el) => el.addEventListener('input', recalcAdvance));
             recalcAdvance();
