@@ -30,9 +30,7 @@ window.AppUI = { version: '1.0.0' };
                     if (!ticking && typeof window.requestAnimationFrame === 'function') {
                         window.requestAnimationFrame(updateProgress);
                         ticking = true;
-                    } else if (!ticking) {
-                        updateProgress();
-                    }
+                    } else if (!ticking) updateProgress();
                 }, { passive: true });
             }
             updateProgress();
@@ -46,18 +44,14 @@ window.AppUI = { version: '1.0.0' };
                     if (e.target === el && e.propertyName === 'transform') el.classList.add('is-settled');
                 });
             });
-
-            const observer = new window.IntersectionObserver(
-                (entries) => {
-                    entries.forEach((entry) => {
-                        if (entry.isIntersecting) {
-                            entry.target.classList.add('is-visible');
-                            observer.unobserve(entry.target);
-                        }
-                    });
-                },
-                { threshold: 0.12, rootMargin: '0px 0px -32px 0px' }
-            );
+            const observer = new window.IntersectionObserver((entries) => {
+                entries.forEach((entry) => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('is-visible');
+                        observer.unobserve(entry.target);
+                    }
+                });
+            }, { threshold: 0.12, rootMargin: '0px 0px -32px 0px' });
             revealItems.forEach((el) => observer.observe(el));
         } else {
             revealItems.forEach((el) => el.classList.add('is-visible', 'is-settled'));
@@ -67,45 +61,115 @@ window.AppUI = { version: '1.0.0' };
         const ledger = document.getElementById('financial-ledger');
         if (ledger && !prefersReduced && typeof window.IntersectionObserver === 'function') {
             const formatInt = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
-            const countObserver = new window.IntersectionObserver(
-                (entries) => {
-                    entries.forEach((entry) => {
-                        if (!entry.isIntersecting) return;
-                        countObserver.unobserve(ledger);
-                        const cells = ledger.querySelectorAll('[data-count]');
-                        const duration = 520;
-                        const start = performance.now();
-
-                        const tick = (now) => {
-                            const t = Math.min((now - start) / duration, 1);
-                            const eased = 0.72 + 0.28 * (1 - Math.pow(1 - t, 3));
-                            cells.forEach((el) => {
-                                const target = Number(el.getAttribute('data-count') || 0);
-                                const prefix = el.getAttribute('data-prefix') || '';
-                                const suffix = el.getAttribute('data-suffix') || '';
-                                const val = t === 1 ? target : target * eased;
-                                el.textContent = prefix + formatInt(val) + suffix;
-                            });
-                            if (t < 1) requestAnimationFrame(tick);
-                        };
-                        requestAnimationFrame(tick);
-                    });
-                },
-                { threshold: 0.2 }
-            );
+            const countObserver = new window.IntersectionObserver((entries) => {
+                entries.forEach((entry) => {
+                    if (!entry.isIntersecting) return;
+                    countObserver.unobserve(ledger);
+                    const cells = ledger.querySelectorAll('[data-count]');
+                    const duration = 520, start = performance.now();
+                    const tick = (now) => {
+                        const t = Math.min((now - start) / duration, 1);
+                        const eased = 0.72 + 0.28 * (1 - Math.pow(1 - t, 3));
+                        cells.forEach((el) => {
+                            const target = Number(el.getAttribute('data-count') || 0);
+                            const val = t === 1 ? target : target * eased;
+                            el.textContent = (el.getAttribute('data-prefix') || '') + formatInt(val) + (el.getAttribute('data-suffix') || '');
+                        });
+                        if (t < 1) requestAnimationFrame(tick);
+                    };
+                    requestAnimationFrame(tick);
+                });
+            }, { threshold: 0.2 });
             countObserver.observe(ledger);
         }
 
-        /* 4. Делегированный фильтр рубрик блога ([data-filter] -> [data-rubric]) */
+        /* 4. Делегированный фильтр рубрик блога и кнопка копирования почты [data-copy-email] */
+        const fallbackCopyText = (text) => {
+            if (typeof document.createElement !== 'function' || typeof document.execCommand !== 'function') return false;
+            const host = document.body || document.documentElement;
+            if (!host || typeof host.appendChild !== 'function') return false;
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.readOnly = true;
+            if (ta.style) {
+                ta.style.position = 'fixed';
+                ta.style.top = '0';
+                ta.style.left = '0';
+                ta.style.opacity = '0';
+                ta.style.fontSize = '16px';
+            }
+            try {
+                host.appendChild(ta);
+                if (typeof ta.focus === 'function') ta.focus({ preventScroll: true });
+                if (typeof ta.select === 'function') ta.select();
+                if (typeof ta.setSelectionRange === 'function') ta.setSelectionRange(0, text.length);
+                return Boolean(document.execCommand('copy'));
+            } catch (_e) {
+                return false;
+            } finally {
+                if (ta.parentNode && typeof ta.parentNode.removeChild === 'function') ta.parentNode.removeChild(ta);
+                else if (typeof ta.remove === 'function') ta.remove();
+                else if (typeof host.removeChild === 'function') {
+                    try {
+                        host.removeChild(ta);
+                    } catch (_e2) {}
+                }
+            }
+        };
+
         if (typeof document.addEventListener === 'function') {
             document.addEventListener('click', (e) => {
-                const target = e.target;
-                const btn = target && typeof target.closest === 'function' ? target.closest('[data-filter]') : null;
+                const rawTarget = e && e.target;
+                const el = rawTarget && rawTarget.nodeType === 3 ? rawTarget.parentElement : rawTarget;
+                const copyBtn = el && typeof el.closest === 'function'
+                    ? el.closest('[data-copy-email]')
+                    : (el && typeof el.getAttribute === 'function' && el.getAttribute('data-copy-email') ? el : null);
+                if (copyBtn && !copyBtn.disabled) {
+                    const email = copyBtn.getAttribute('data-copy-email');
+                    if (!email) return;
+                    const lbl = typeof copyBtn.querySelector === 'function' ? copyBtn.querySelector('[data-copy-label]') : null;
+                    const defLbl = copyBtn.getAttribute('data-default-label') || (lbl ? lbl.textContent : '') || ('Почта · ' + email);
+                    const onCopied = () => {
+                        const now = Date.now();
+                        const canGoal = typeof copyBtn._copyGoalAt !== 'number' || now - copyBtn._copyGoalAt >= 2600;
+                        if (copyBtn._copyTimer && typeof clearTimeout === 'function') clearTimeout(copyBtn._copyTimer);
+                        if (lbl) lbl.textContent = 'Адрес скопирован';
+                        if (copyBtn.classList && typeof copyBtn.classList.add === 'function') copyBtn.classList.add('is-copied');
+                        if (canGoal) {
+                            copyBtn._copyGoalAt = now;
+                            try {
+                                const cid = window.AppContract && window.AppContract.ymCounterId ? window.AppContract.ymCounterId : 114652395;
+                                if (typeof window.ym === 'function') window.ym(cid, 'reachGoal', 'email_cta_click');
+                            } catch (_e) {}
+                        }
+                        if (typeof setTimeout === 'function') {
+                            copyBtn._copyTimer = setTimeout(() => {
+                                copyBtn._copyTimer = 0;
+                                if (lbl) lbl.textContent = defLbl;
+                                if (copyBtn.classList && typeof copyBtn.classList.remove === 'function') copyBtn.classList.remove('is-copied');
+                            }, 2600);
+                        }
+                    };
+                    const clip = typeof navigator !== 'undefined' && navigator && navigator.clipboard;
+                    if (clip && typeof clip.writeText === 'function') {
+                        try {
+                            const p = clip.writeText(email);
+                            if (p && typeof p.then === 'function') {
+                                p.then(onCopied, () => {
+                                    if (fallbackCopyText(email)) onCopied();
+                                });
+                                return;
+                            }
+                        } catch (_e) {}
+                    }
+                    if (fallbackCopyText(email)) onCopied();
+                    return;
+                }
+
+                const btn = el && typeof el.closest === 'function' ? el.closest('[data-filter]') : null;
                 if (!btn || btn.disabled) return;
                 const filter = btn.getAttribute('data-filter') || 'all';
-                document.querySelectorAll('[data-filter]').forEach((b) => {
-                    b.setAttribute('aria-pressed', b === btn ? 'true' : 'false');
-                });
+                document.querySelectorAll('[data-filter]').forEach((b) => b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'));
                 let visibleCount = 0;
                 document.querySelectorAll('[data-rubric]').forEach((card) => {
                     const match = filter === 'all' || card.getAttribute('data-rubric') === filter;
@@ -166,31 +230,31 @@ window.AppUI = { version: '1.0.0' };
     ];
 
     const makeSafeStorage = (areaName) => {
-        const memoryStore = Object.create(null);
+        const mem = Object.create(null);
         return {
-            getItem(key) {
+            getItem(k) {
                 try {
-                    const area = window[areaName];
-                    if (area) {
-                        const val = area.getItem(key);
-                        if (val !== null) return val;
+                    const a = window[areaName];
+                    if (a) {
+                        const v = a.getItem(k);
+                        if (v !== null) return v;
                     }
                 } catch (_e) {}
-                return Object.prototype.hasOwnProperty.call(memoryStore, key) ? memoryStore[key] : null;
+                return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null;
             },
-            setItem(key, value) {
-                const val = String(value);
-                memoryStore[key] = val;
+            setItem(k, v) {
+                const val = String(v);
+                mem[k] = val;
                 try {
-                    const area = window[areaName];
-                    if (area) area.setItem(key, val);
+                    const a = window[areaName];
+                    if (a) a.setItem(k, val);
                 } catch (_e) {}
             },
-            removeItem(key) {
-                delete memoryStore[key];
+            removeItem(k) {
+                delete mem[k];
                 try {
-                    const area = window[areaName];
-                    if (area) area.removeItem(key);
+                    const a = window[areaName];
+                    if (a) a.removeItem(k);
                 } catch (_e) {}
             }
         };
@@ -223,18 +287,14 @@ window.AppUI = { version: '1.0.0' };
         if (typeof TextEncoder === 'function') return new TextEncoder().encode(str);
         const bytes = [];
         for (let i = 0; i < str.length; i++) {
-            let code = str.charCodeAt(i);
-            if (code < 0x80) {
-                bytes.push(code);
-            } else if (code < 0x800) {
-                bytes.push(0xc0 | (code >> 6), 0x80 | (code & 0x3f));
-            } else if (code >= 0xd800 && code <= 0xdbff && i + 1 < str.length) {
+            let c = str.charCodeAt(i);
+            if (c < 0x80) bytes.push(c);
+            else if (c < 0x800) bytes.push(0xc0 | (c >> 6), 0x80 | (c & 0x3f));
+            else if (c >= 0xd800 && c <= 0xdbff && i + 1 < str.length) {
                 const next = str.charCodeAt(++i);
-                code = 0x10000 + (((code & 0x3ff) << 10) | (next & 0x3ff));
-                bytes.push(0xf0 | (code >> 18), 0x80 | ((code >> 12) & 0x3f), 0x80 | ((code >> 6) & 0x3f), 0x80 | (code & 0x3f));
-            } else {
-                bytes.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 0x3f), 0x80 | (code & 0x3f));
-            }
+                c = 0x10000 + (((c & 0x3ff) << 10) | (next & 0x3ff));
+                bytes.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 0x3f), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
+            } else bytes.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 0x3f), 0x80 | (c & 0x3f));
         }
         return bytes;
     };
@@ -246,10 +306,7 @@ window.AppUI = { version: '1.0.0' };
         if (/^[A-Za-z0-9-]{1,6}$/.test(dashed)) return dashed.toLowerCase();
         const bytes = utf8Bytes(trimmed);
         let hash = 0x811c9dc5;
-        for (let i = 0; i < bytes.length; i++) {
-            hash ^= bytes[i];
-            hash = Math.imul(hash, 0x01000193) >>> 0;
-        }
+        for (let i = 0; i < bytes.length; i++) hash = Math.imul(hash ^ bytes[i], 0x01000193) >>> 0;
         return (hash % BASE36_MOD_6).toString(36).padStart(6, '0');
     };
 
@@ -265,8 +322,7 @@ window.AppUI = { version: '1.0.0' };
 
     const readYmUidFromCookie = () => {
         try {
-            const rawCookie = document.cookie || '';
-            const match = rawCookie.match(/(?:^|;\s*)_ym_uid=(\d{1,38})(?:;|$)/);
+            const match = (document.cookie || '').match(/(?:^|;\s*)_ym_uid=(\d{1,38})(?:;|$)/);
             return match ? match[1] : '';
         } catch (_e) {
             return '';
@@ -418,19 +474,12 @@ window.AppUI = { version: '1.0.0' };
                 const rawBtnCamp = typeof el.getAttribute === 'function' ? el.getAttribute('data-bot-camp') : '';
                 const cleanBtnCamp = typeof rawBtnCamp === 'string' && BTN_CAMP_RE.test(rawBtnCamp.trim()) ? rawBtnCamp.trim() : '';
                 let startParam;
-                if (state.yclid) {
-                    startParam = buildStartParam(state.camp, state.yclid, ymuid);
-                } else if (currentUrlCamp) {
-                    startParam = buildStartParam(currentUrlCamp, '', ymuid);
-                } else if (activeAiCode) {
-                    startParam = buildStartParam(activeAiCode, '', ymuid);
-                } else if (cleanBtnCamp) {
-                    startParam = 'v1_' + cleanBtnCamp + '_0_' + encodeNumericB36(ymuid);
-                } else if (orgCamp || lastBlogCamp) {
-                    startParam = buildStartParam(orgCamp || lastBlogCamp, '', ymuid);
-                } else {
-                    startParam = buildStartParam('', '', ymuid);
-                }
+                if (state.yclid) startParam = buildStartParam(state.camp, state.yclid, ymuid);
+                else if (currentUrlCamp) startParam = buildStartParam(currentUrlCamp, '', ymuid);
+                else if (activeAiCode) startParam = buildStartParam(activeAiCode, '', ymuid);
+                else if (cleanBtnCamp) startParam = 'v1_' + cleanBtnCamp + '_0_' + encodeNumericB36(ymuid);
+                else if (orgCamp || lastBlogCamp) startParam = buildStartParam(orgCamp || lastBlogCamp, '', ymuid);
+                else startParam = buildStartParam('', '', ymuid);
                 const channel = typeof el.getAttribute === 'function' && el.getAttribute('data-bot-channel') === 'max' ? 'max' : DEFAULT_CHANNEL;
                 el.setAttribute('href', BOT_CHANNELS[channel] + startParam);
             });
@@ -528,9 +577,10 @@ window.AppUI = { version: '1.0.0' };
                     }
                 };
                 const mark = (bit) => {
-                    if ((flags & bit) === bit) return;
-                    flags |= bit;
-                    checkEngaged();
+                    if ((flags & bit) !== bit) {
+                        flags |= bit;
+                        checkEngaged();
+                    }
                 };
                 if (typeof document.addEventListener === 'function') {
                     document.addEventListener('visibilitychange', () => {
