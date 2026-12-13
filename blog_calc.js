@@ -37,11 +37,13 @@
                 const extra = Math.max(0, Number(inExtra.value) || 0);
                 const netNoVat = noVat + extra;
                 const netVat = vat - (vat * 22 / 122);
-                const diff = netNoVat - netVat;
-                outBox.classList.toggle('is-loss', diff < 0);
-                outDelta.textContent = '+' + fmtRub(Math.abs(diff));
-                if (diff >= 0) {
+                const diffRounded = Math.round(netNoVat) - Math.round(netVat);
+                outBox.classList.toggle('is-loss', diffRounded < 0);
+                outDelta.textContent = (diffRounded === 0 ? '0 ₽' : '+' + fmtRub(Math.abs(diffRounded)));
+                if (diffRounded > 0) {
                     setCalcMessage(outMsg, 'Для компании на ОСНО выгоднее ', 'счёт с НДС 22%', ' (' + fmtRub(netVat) + ' против ' + fmtRub(netNoVat) + ')');
+                } else if (diffRounded === 0) {
+                    setCalcMessage(outMsg, 'В этом расчёте ', 'оба варианта равны по чистой стоимости', ' (' + fmtRub(netVat) + ')');
                 } else {
                     setCalcMessage(outMsg, 'В этом расчёте выгоднее ', 'счёт без НДС', ' (' + fmtRub(netNoVat) + ' против ' + fmtRub(netVat) + ')');
                 }
